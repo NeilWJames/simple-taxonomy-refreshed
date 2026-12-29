@@ -120,6 +120,24 @@ class SimpleTaxonomyRefreshed_Admin {
 	private static $placeholder = false;
 
 	/**
+	 * Posts skipped by the current Bulk Edit: the reason, by post id.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @var string[]
+	 */
+	private static $bulk_skipped = array();
+
+	/**
+	 * Term taxonomy ids of the post formats before they were changed, by post id.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @var array
+	 */
+	private static $old_formats = array();
+
+	/**
 	 * Call to enqueue the placeholder.
 	 *
 	 * @return void
@@ -342,6 +360,11 @@ class SimpleTaxonomyRefreshed_Admin {
 
 			// make sure that there is no taxonomy error to report.
 			add_action( 'admin_notices', array( __CLASS__, 'admin_error_check' ), 1 );
+
+			// Bulk Edit: skip the posts outside the limits, and list them on the next page.
+			add_action( 'set_object_terms', array( __CLASS__, 'bulk_edit_note_format' ), 10, 6 );
+			add_action( 'bulk_edit_posts', array( __CLASS__, 'bulk_edit_done' ) );
+			add_action( 'admin_notices', array( __CLASS__, 'bulk_edit_notice' ) );
 		}
 	}
 
@@ -3497,10 +3520,7 @@ class SimpleTaxonomyRefreshed_Admin {
 
 				$error_type = '';
 				// count the number of terms.
-				$terms_count = 0;
-				if ( isset( $postarr['tax_input'][ $tax ] ) ) {
-					$terms_count = self::count_input_terms( $postarr['tax_input'][ $tax ] );
-				}
+				$terms_count = self::count_post_terms( $tax, $postarr );
 
 				// check the minimum bound.
 				if ( true === (bool) $cntl['st_cc_umin'] && $terms_count < $cntl['st_cc_min'] ) {
@@ -3513,16 +3533,14 @@ class SimpleTaxonomyRefreshed_Admin {
 
 				// commen error path.
 				if ( '' !== $error_type ) {
+					if ( isset( $postarr['bulk_edit'] ) ) {
+						// Bulk Edit: skip this post, so that the others are still saved.
+						self::bulk_edit_skip( (int) $postarr['ID'], self::limit_message( $tax, $error_type, $cntl ) );
+						return true;
+					}
 					if ( isset( $postarr['_inline_edit'] ) ) {
 						// Quickedit.
-						$tax_label = get_taxonomy( $tax )->labels->name;
-						if ( 'min' === $error_type ) {
-							// translators: %1$s is the taxonomy label name; %2$d is the required minimum number of terms.
-							echo esc_html( sprintf( __( 'The number of terms for taxonomy (%1$s) is less than the required minimum number %2$d.', 'simple-taxonomy-refreshed' ), $tax_label, $cntl['st_cc_min'] ) );
-						} else {
-							// translators: %1$s is the taxonomy label name; %2$d is the required maximum number of terms.
-							echo esc_html( sprintf( __( 'The number of terms for taxonomy (%1$s) is greater than the required maximum number %2$d.', 'simple-taxonomy-refreshed' ), $tax_label, $cntl['st_cc_max'] ) );
-						}
+						echo esc_html( self::limit_message( $tax, $error_type, $cntl ) );
 						wp_die();
 					}
 					$referer = ( isset( $postarr['_wp_http_referer'] ) ? $postarr['_wp_http_referer'] : '' );
@@ -3548,6 +3566,182 @@ class SimpleTaxonomyRefreshed_Admin {
 		}
 
 		return $maybe_empty;
+	}
+
+	/**
+	 * The message for a post outside the limits (Quick Edit and Bulk Edit). Not escaped.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @param string $tax        taxonomy name.
+	 * @param string $error_type 'min' for too few terms, otherwise too many.
+	 * @param array  $cntl       terms control settings of the taxonomy.
+	 * @return string
+	 */
+	private static function limit_message( $tax, $error_type, $cntl ) {
+		$tax_label = get_taxonomy( $tax )->labels->name;
+		if ( 'min' === $error_type ) {
+			// translators: %1$s is the taxonomy label name; %2$d is the required minimum number of terms.
+			return sprintf( __( 'The number of terms for taxonomy (%1$s) is less than the required minimum number %2$d.', 'simple-taxonomy-refreshed' ), $tax_label, $cntl['st_cc_min'] );
+		}
+		// translators: %1$s is the taxonomy label name; %2$d is the required maximum number of terms.
+		return sprintf( __( 'The number of terms for taxonomy (%1$s) is greater than the required maximum number %2$d.', 'simple-taxonomy-refreshed' ), $tax_label, $cntl['st_cc_max'] );
+	}
+
+	/**
+	 * Note the format a post had before it was changed.
+	 *
+	 * Bulk Edit sets the post format before it saves the post, so it has to be put back if the post is skipped.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @param int    $object_id  Object ID.
+	 * @param array  $terms      An array of object term IDs or slugs.
+	 * @param array  $tt_ids     An array of term taxonomy IDs.
+	 * @param string $taxonomy   Taxonomy slug.
+	 * @param bool   $append     Whether to append new terms to the old terms.
+	 * @param array  $old_tt_ids Old array of term taxonomy IDs.
+	 * @return void
+	 */
+	public static function bulk_edit_note_format( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ) {
+		if ( 'post_format' === $taxonomy ) {
+			self::$old_formats[ $object_id ] = $old_tt_ids;
+		}
+	}
+
+	/**
+	 * Bulk Edit: note a post that is not saved, and put back its post format.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @param int    $post_id post id.
+	 * @param string $message why the post is not saved.
+	 * @return void
+	 */
+	private static function bulk_edit_skip( $post_id, $message ) {
+		self::$bulk_skipped[ $post_id ] = $message;
+
+		if ( isset( self::$old_formats[ $post_id ] ) ) {
+			$old  = reset( self::$old_formats[ $post_id ] );
+			$term = ( $old ? get_term_by( 'term_taxonomy_id', $old ) : false );
+			set_post_format( $post_id, ( $term ? str_replace( 'post-format-', '', $term->slug ) : '' ) );
+			unset( self::$old_formats[ $post_id ] );
+		}
+	}
+
+	/**
+	 * Bulk Edit has finished: keep the skipped posts for the notice on the next page.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @return void
+	 */
+	public static function bulk_edit_done() {
+		if ( empty( self::$bulk_skipped ) ) {
+			return;
+		}
+		set_transient( 'staxo_bulk_skipped_' . get_current_user_id(), self::$bulk_skipped, 5 * MINUTE_IN_SECONDS );
+
+		// WordPress uses 0 as the id of a post that is not saved, and may have made that sticky.
+		unstick_post( 0 );
+
+		// It also counts skipped posts as updated.
+		add_filter( 'wp_redirect', array( __CLASS__, 'bulk_edit_redirect' ), 1 );
+	}
+
+	/**
+	 * Take the skipped posts out of the number of updated posts given to the posts list.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @param string $location redirect location.
+	 * @return string
+	 */
+	public static function bulk_edit_redirect( $location ) {
+		remove_filter( 'wp_redirect', array( __CLASS__, 'bulk_edit_redirect' ), 1 );
+		$skipped            = count( self::$bulk_skipped );
+		self::$bulk_skipped = array();
+
+		wp_parse_str( (string) wp_parse_url( $location, PHP_URL_QUERY ), $args );
+		if ( ! isset( $args['updated'] ) ) {
+			return $location;
+		}
+		$updated = (int) $args['updated'] - $skipped;
+
+		return ( $updated > 0 ? add_query_arg( 'updated', $updated, $location ) : remove_query_arg( 'updated', $location ) );
+	}
+
+	/**
+	 * List the posts that Bulk Edit skipped, once, on the posts list.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @return void
+	 */
+	public static function bulk_edit_notice() {
+		$screen = get_current_screen();
+		if ( ! $screen || 'edit' !== $screen->base ) {
+			return;
+		}
+		$transient = 'staxo_bulk_skipped_' . get_current_user_id();
+		$skipped   = get_transient( $transient );
+		if ( empty( $skipped ) || ! is_array( $skipped ) ) {
+			return;
+		}
+		delete_transient( $transient );
+
+		echo '<div class="notice notice-error is-dismissible"><p>' . esc_html(
+			sprintf(
+				// translators: %d is the number of posts.
+				_n(
+					'%d post was not updated, because its number of terms would be outside the limits:',
+					'%d posts were not updated, because their number of terms would be outside the limits:',
+					count( $skipped ),
+					'simple-taxonomy-refreshed'
+				),
+				count( $skipped )
+			)
+		) . '</p><ul class="ul-disc">';
+		foreach ( $skipped as $post_id => $message ) {
+			$title = get_the_title( $post_id );
+			if ( '' === $title ) {
+				$title = __( '(no title)', 'simple-taxonomy-refreshed' );
+			}
+			echo '<li><a href="' . esc_url( (string) get_edit_post_link( $post_id, 'raw' ) ) . '">' . esc_html( $title ) . '</a>: ' . esc_html( $message ) . '</li>';
+		}
+		echo '</ul></div>';
+	}
+
+	/**
+	 * Count the terms of a taxonomy that a post will have once it is saved.
+	 *
+	 * Uses the terms sent with the save. WordPress also accepts categories in post_category (as
+	 * its edit form and Quick Edit send them) and tags in tags_input; tax_input overrides both.
+	 * When the taxonomy is not sent, its terms are not changed, so those already on the post are counted.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @param string $tax     taxonomy name.
+	 * @param array  $postarr Array of post data.
+	 * @return int
+	 */
+	private static function count_post_terms( $tax, $postarr ) {
+		if ( isset( $postarr['tax_input'][ $tax ] ) ) {
+			return self::count_input_terms( $postarr['tax_input'][ $tax ] );
+		}
+		if ( 'category' === $tax && isset( $postarr['post_category'] ) ) {
+			return self::count_input_terms( $postarr['post_category'] );
+		}
+		if ( 'post_tag' === $tax && isset( $postarr['tags_input'] ) ) {
+			return self::count_input_terms( $postarr['tags_input'] );
+		}
+		if ( empty( $postarr['ID'] ) ) {
+			// A new post has no terms yet.
+			return 0;
+		}
+		$existing = wp_get_object_terms( $postarr['ID'], $tax, array( 'fields' => 'ids' ) );
+
+		return ( is_wp_error( $existing ) ? 0 : count( $existing ) );
 	}
 
 	/**

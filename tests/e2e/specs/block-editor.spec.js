@@ -37,12 +37,16 @@ function collectPageErrors( page ) {
 /**
  * The editor notices showing a text. (The screen-reader live region repeats notice
  * text and keeps it after the notice has gone, so look only at the notices.)
+ * A notice is .components-notice up to WordPress 7.1, and
+ * .notices-inline-notices__notice from 7.2.
  *
  * @param {import('@playwright/test').Page} page Editor page.
  * @param {string}                          text Text the notice contains.
  */
 const notice = ( page, text ) =>
-	page.locator( '.components-notice__content' ).filter( { hasText: text } );
+	page
+		.locator( '.components-notice, .notices-inline-notices__notice' )
+		.filter( { hasText: text } );
 
 /**
  * Set the post's terms in a taxonomy through the editor's data store, as the

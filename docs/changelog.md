@@ -1,5 +1,23 @@
 # Changelog
 
+## Version 4.1.0  (in development)
+
+### Breaking changes
+
+* Terms Control: a save made in the admin without the taxonomy (for example by another plugin, or when a post is restored from the trash) is now refused when the post already has more terms than the maximum, and the maximum for Categories is now checked when a post is saved in the classic editor or Quick Edit. Before, these posts were saved.
+
+### Changes
+
+#### Post editing: Terms Control (classic editor, Quick Edit, Bulk Edit and other saves in the admin)
+
+* FIX: Classic editor, Quick Edit and other saves made in the admin: Terms Control no longer refuses a save that does not include the taxonomy, although the post has enough terms. The post's current terms are now counted, as the REST API check does. This affected posts restored from the trash, updates made by other plugins, users who cannot assign the terms, and, in the block editor, the saving of other plugins' meta boxes.
+* FIX: Classic editor and Quick Edit: Terms Control on Categories counts the categories chosen. A minimum always refused the save, and a maximum was not checked when the post was saved.
+* FIX: Bulk Edit: a post whose terms would be outside the Terms Control limits is skipped and the other posts are saved. A notice on the posts list names the skipped posts, with the reason. Before, the first such post stopped the Bulk Edit, and the posts after it were not saved.
+
+#### Other
+
+* DEV: Tested against WP 7.2.
+
 ## Version 4.0.1  (24/11/2026)
 
 Accessibility review of the admin screens, post editing screens and front-end output (WCAG 2.2 A and AA).

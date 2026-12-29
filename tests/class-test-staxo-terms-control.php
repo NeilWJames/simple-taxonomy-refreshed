@@ -300,6 +300,319 @@ class Test_STaxo_Terms_Control extends STaxo_Test_Case {
 	}
 
 	/**
+	 * Put the Terms Control used by these tests on Categories or Tags, as an external taxonomy, and hook the check.
+	 *
+	 * @param string $taxonomy 'category' or 'post_tag'.
+	 * @return void
+	 */
+	private function control_external( $taxonomy ) {
+		$options = get_option( OPTION_STAXO );
+		// Same control as test_cntl: any status, when saved, 1 or 2 terms.
+		$options['externals'][ $taxonomy ] = array_merge(
+			$options['taxonomies']['test_cntl'],
+			array(
+				'name'        => $taxonomy,
+				'st_cc_types' => array( 'post' ),
+			)
+		);
+		// Only the external taxonomy is controlled.
+		$options['taxonomies']['test_cntl']['st_cc_type'] = '0';
+		update_option( OPTION_STAXO, $options );
+		$cache = SimpleTaxonomyRefreshed_Client::refresh_term_cntl_cache();
+		$this->assertSame( array( $taxonomy ), array_keys( $cache['post'] ) );
+
+		SimpleTaxonomyRefreshed_Admin::admin_init();
+		$this->expect_redirect();
+	}
+
+	/**
+	 * Save a post with wp_update_post() and return the redirect location, or null if it was saved.
+	 *
+	 * @param array $postarr post data.
+	 * @return string|null
+	 */
+	private function update_location( $postarr ) {
+		try {
+			$this->assertSame( $postarr['ID'], wp_update_post( $postarr ) );
+		} catch ( STaxo_Redirect_Exception $e ) {
+			return $e->getMessage();
+		}
+
+		return null;
+	}
+
+	/**
+	 * A save that does not send the taxonomy leaves its terms alone, so the post's current terms are counted.
+	 */
+	public function test_save_without_terms() {
+		SimpleTaxonomyRefreshed_Admin::admin_init();
+		$this->expect_redirect();
+
+		// P1 has one term.
+		$this->assertNull(
+			$this->update_location(
+				array(
+					'ID'         => $this->posts['P1'],
+					'post_title' => 'P1 renamed',
+				)
+			)
+		);
+		$this->assertSame( 'P1 renamed', get_post( $this->posts['P1'] )->post_title );
+		$this->assertSame( array( 'red' ), $this->post_terms( 'P1', 'test_cntl' ) );
+
+		// Another taxonomy is sent, but not this one.
+		$this->assertNull(
+			$this->update_location(
+				array(
+					'ID'        => $this->posts['P1'],
+					'tax_input' => array( 'test_flat' => 'green' ),
+				)
+			)
+		);
+
+		// P5 is a draft without terms: it cannot be published.
+		$location = $this->update_location(
+			array(
+				'ID'          => $this->posts['P5'],
+				'post_status' => 'publish',
+			)
+		);
+		$this->assertStringContainsString( 'staxo_error=min', (string) $location );
+		$this->assertSame( 'draft', get_post( $this->posts['P5'] )->post_status );
+
+		// P4 is given more terms than the maximum by other code: saving it is refused, as in the REST API.
+		wp_set_object_terms( $this->posts['P4'], $this->cntl_ids( array( 'red', 'green', 'blue' ) ), 'test_cntl' );
+		$location = $this->update_location(
+			array(
+				'ID'         => $this->posts['P4'],
+				'post_title' => 'P4 renamed',
+			)
+		);
+		$this->assertStringContainsString( 'staxo_error=max', (string) $location );
+	}
+
+	/**
+	 * A new post created by code without the taxonomy has no terms.
+	 */
+	public function test_new_post_without_terms() {
+		$postarr = $this->postarr( 'publish', null, array( 'ID' => 0 ) );
+
+		$this->assertStringContainsString( 'staxo_error=min', (string) $this->classic_check( $postarr ) );
+	}
+
+	/**
+	 * A post within the limits can be restored from the trash.
+	 */
+	public function test_untrash() {
+		SimpleTaxonomyRefreshed_Admin::admin_init();
+		$this->expect_redirect();
+
+		wp_trash_post( $this->posts['P1'] );
+		$this->assertSame( 'trash', get_post_status( $this->posts['P1'] ) );
+
+		wp_untrash_post( $this->posts['P1'] );
+		$this->assertSame( 'draft', get_post_status( $this->posts['P1'] ) );
+		$this->assertSame( array( 'red' ), $this->post_terms( 'P1', 'test_cntl' ) );
+	}
+
+	/**
+	 * Block editor: the second request, which saves the meta boxes of other plugins, does not send the terms.
+	 */
+	public function test_meta_box_save() {
+		SimpleTaxonomyRefreshed_Admin::admin_init();
+		$this->expect_redirect();
+
+		$saved = 0;
+		add_action(
+			'save_post_post',
+			static function () use ( &$saved ) {
+				++$saved;
+			}
+		);
+
+		$post_id = edit_post(
+			array(
+				'post_ID'     => $this->posts['P1'],
+				'post_type'   => 'post',
+				'post_author' => get_current_user_id(),
+				'action'      => 'editpost',
+			)
+		);
+		$this->assertSame( $this->posts['P1'], $post_id );
+		$this->assertSame( 1, $saved, 'The save_post hook, where meta boxes are saved, should run' );
+	}
+
+	/**
+	 * Bulk Edit sends the post's current terms with the new ones.
+	 */
+	public function test_bulk_edit() {
+		SimpleTaxonomyRefreshed_Admin::admin_init();
+		$this->expect_redirect();
+
+		$result = bulk_edit_posts(
+			array(
+				'post_type' => 'post',
+				'_status'   => '-1',
+				'post'      => array( $this->posts['P1'], $this->posts['P2'] ),
+				'tax_input' => array( 'test_cntl' => 'blue' ),
+			)
+		);
+		$this->assertSame( array( $this->posts['P1'], $this->posts['P2'] ), $result['updated'] );
+		$this->assertSame( array( 'blue', 'red' ), $this->post_terms( 'P1', 'test_cntl' ) );
+		$this->assertSame( array( 'blue', 'green' ), $this->post_terms( 'P2', 'test_cntl' ) );
+	}
+
+	/**
+	 * Run Bulk Edit as edit.php does: the request holds the bulk_edit button, and the result goes in the redirect.
+	 *
+	 * @param string[] $labels posts, as labels from make_posts().
+	 * @param array    $args   other form fields.
+	 * @return string the redirect location.
+	 */
+	private function bulk_edit( $labels, $args = array() ) {
+		$ids = array();
+		foreach ( $labels as $label ) {
+			$ids[] = $this->posts[ $label ];
+		}
+		$done = bulk_edit_posts(
+			array_merge(
+				array(
+					'post_type' => 'post',
+					'_status'   => '-1',
+					'post'      => $ids,
+					'bulk_edit' => 'Update',
+				),
+				$args
+			)
+		);
+
+		return apply_filters( 'wp_redirect', add_query_arg( 'updated', count( $done['updated'] ), admin_url( 'edit.php' ) ), 302 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own filter.
+	}
+
+	/**
+	 * The notice shown on the posts list after a Bulk Edit.
+	 *
+	 * @return string
+	 */
+	private function bulk_notice() {
+		set_current_screen( 'edit-post' );
+		ob_start();
+		SimpleTaxonomyRefreshed_Admin::bulk_edit_notice();
+
+		return ob_get_clean();
+	}
+
+	/**
+	 * Bulk Edit: posts outside the limits are skipped and listed, and the others are saved.
+	 */
+	public function test_bulk_edit_skips_posts() {
+		SimpleTaxonomyRefreshed_Admin::admin_init();
+
+		// P5 has no terms; P3 has two, so a third is too many.
+		$location = $this->bulk_edit( array( 'P1', 'P5', 'P2' ), array( 'comment_status' => 'closed' ) );
+		$this->assertStringContainsString( 'updated=2', $location );
+		$this->assertSame( 'closed', get_post( $this->posts['P1'] )->comment_status );
+		$this->assertSame( 'open', get_post( $this->posts['P5'] )->comment_status, 'P5 is skipped' );
+		$this->assertSame( 'closed', get_post( $this->posts['P2'] )->comment_status, 'The post after P5 is saved' );
+
+		$notice = $this->bulk_notice();
+		$this->assertStringContainsString( '1 post was not updated', $notice );
+		$this->assertStringContainsString( 'post=' . $this->posts['P5'] . '&#038;action=edit', $notice );
+		$this->assertStringContainsString( 'The number of terms for taxonomy (Control Terms) is less than the required minimum number 1.', $notice );
+		$this->assertStringNotContainsString( 'post=' . $this->posts['P1'] . '&', $notice );
+		$this->assertSame( '', $this->bulk_notice(), 'The notice is shown once' );
+
+		$location = $this->bulk_edit( array( 'P3', 'P1' ), array( 'tax_input' => array( 'test_cntl' => 'green' ) ) );
+		$this->assertStringContainsString( 'updated=1', $location );
+		$this->assertSame( array( 'blue', 'red' ), $this->post_terms( 'P3', 'test_cntl' ) );
+		$this->assertSame( array( 'green', 'red' ), $this->post_terms( 'P1', 'test_cntl' ) );
+		$this->assertStringContainsString( 'greater than the required maximum number 2', $this->bulk_notice() );
+	}
+
+	/**
+	 * Bulk Edit: when every post is skipped, none is reported as updated.
+	 */
+	public function test_bulk_edit_all_skipped() {
+		SimpleTaxonomyRefreshed_Admin::admin_init();
+
+		$location = $this->bulk_edit( array( 'P5', 'P6' ), array( 'comment_status' => 'closed' ) );
+		$this->assertStringNotContainsString( 'updated=', $location );
+		$this->assertStringContainsString( '2 posts were not updated', $this->bulk_notice() );
+	}
+
+	/**
+	 * Bulk Edit: nothing of a skipped post changes, including its format and sticky setting.
+	 */
+	public function test_bulk_edit_skipped_unchanged() {
+		SimpleTaxonomyRefreshed_Admin::admin_init();
+		set_post_format( $this->posts['P5'], 'video' );
+		$args = array(
+			'post_format' => 'aside',
+			'sticky'      => 'sticky',
+		);
+
+		$this->bulk_edit( array( 'P5', 'P6', 'P1' ), $args );
+		$this->assertSame( 'video', get_post_format( $this->posts['P5'] ) );
+		$this->assertFalse( get_post_format( $this->posts['P6'] ) );
+		$this->assertSame( 'aside', get_post_format( $this->posts['P1'] ) );
+		$this->assertSame( array( $this->posts['P1'] ), array_values( get_option( 'sticky_posts' ) ) );
+	}
+
+	/**
+	 * Bulk Edit: no notice, and the redirect is unchanged, when no post is skipped.
+	 */
+	public function test_bulk_edit_none_skipped() {
+		SimpleTaxonomyRefreshed_Admin::admin_init();
+
+		$this->assertStringContainsString( 'updated=2', $this->bulk_edit( array( 'P1', 'P2' ) ) );
+		$this->assertSame( '', $this->bulk_notice() );
+	}
+
+	/**
+	 * Categories: the edit form and Quick Edit send them as post_category, not in tax_input.
+	 */
+	public function test_categories() {
+		$this->control_external( 'category' );
+		$cats = self::factory()->category->create_many( 3 );
+		$post = array( 'ID' => $this->posts['P1'] );
+
+		$this->assertNull( $this->update_location( $post + array( 'post_category' => array( 0, $cats[0] ) ) ) );
+		$this->assertSame( array( $cats[0] ), wp_get_post_categories( $post['ID'] ) );
+
+		// The form sends only its hidden 0 when nothing is ticked.
+		$location = $this->update_location( $post + array( 'post_category' => array( 0 ) ) );
+		$this->assertStringContainsString( 'staxo_error=min', (string) $location );
+
+		$location = $this->update_location( $post + array( 'post_category' => array_merge( array( 0 ), $cats ) ) );
+		$this->assertStringContainsString( 'staxo_error=max', (string) $location );
+		$this->assertSame( array( $cats[0] ), wp_get_post_categories( $post['ID'] ) );
+
+		// Not sent: the current category is counted.
+		$this->assertNull( $this->update_location( $post + array( 'post_title' => 'P1 renamed' ) ) );
+	}
+
+	/**
+	 * Tags: the edit form sends them in tax_input, but code may use tags_input.
+	 */
+	public function test_tags() {
+		$this->control_external( 'post_tag' );
+		$post = array( 'ID' => $this->posts['P1'] );
+
+		$this->assertNull( $this->update_location( $post + array( 'tags_input' => array( 'one', 'two' ) ) ) );
+		$this->assertSame( array( 'one', 'two' ), $this->post_terms( 'P1', 'post_tag' ) );
+
+		$location = $this->update_location( $post + array( 'tags_input' => 'one, two, three' ) );
+		$this->assertStringContainsString( 'staxo_error=max', (string) $location );
+
+		// The form's tax_input is used when both are present.
+		$this->assertNull( $this->update_location( $post + array( 'tax_input' => array( 'post_tag' => 'three' ) ) ) );
+		$this->assertSame( array( 'three' ), $this->post_terms( 'P1', 'post_tag' ) );
+
+		// Not sent: the current tag is counted.
+		$this->assertNull( $this->update_location( $post + array( 'post_title' => 'P1 renamed' ) ) );
+	}
+
+	/**
 	 * REST: creating a published post with too few or too many terms is refused.
 	 */
 	public function test_rest_create_limits() {

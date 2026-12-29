@@ -4,7 +4,7 @@ This page describes what the plugin changes when posts are edited: the term limi
 
 ## Term limits
 
-A taxonomy's [Term Control](taxonomies.md#term-control) tab can require a minimum and a maximum number of terms on each post. The limits are checked everywhere a post can be saved: the block editor, the classic editor, Quick Edit and the REST API.
+A taxonomy's [Term Control](taxonomies.md#term-control) tab can require a minimum and a maximum number of terms on each post. The limits are checked everywhere a post can be saved: the block editor, the classic editor, Quick Edit, Bulk Edit and the REST API.
 
 The settings decide:
 
@@ -32,6 +32,7 @@ With **When the post is saved**, a post outside the limits is not saved:
 
 - **Classic editor**: the post screen opens again with a notice giving the number of terms required. The changes are not saved.
 - **Quick Edit**: the message is shown in the Quick Edit row.
+- **Bulk Edit**: the posts outside the limits are skipped and the others are saved. A notice on the posts list names the skipped posts, with the reason.
 - **REST API**: the request fails with the same message.
 
 With **As terms are changed and when the post is saved**, the block editor also checks the terms each time they change. While they are outside the limits, a notice is shown and the Save and Publish buttons are blocked.
@@ -39,6 +40,8 @@ With **As terms are changed and when the post is saved**, the block editor also 
 The classic editor and Quick Edit check the terms as they change too. In the classic editor, a tags box that has reached the maximum takes no more terms, and a note under its field says to remove a term first. In Quick Edit, **Update** stays unavailable while the terms are outside the limits.
 
 The messages are announced to screen reader users as they appear, and when a save or update is stopped, the reason is announced; in the classic editor, focus moves to the message.
+
+When a save does not include the taxonomy, for example when a post is restored from the trash or updated by another plugin, the terms already on the post are counted.
 
 Posts are not checked when they are moved to the trash, or by WordPress's autosave.
 

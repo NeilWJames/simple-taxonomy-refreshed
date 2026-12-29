@@ -48,7 +48,7 @@ Additional information on plugin usage is available in the help pulldown area of
 
 - **WordPress:** 6.9 or higher
 - **PHP:** 8.2 or higher
-- **Tested up to:** WordPress 7.1
+- **Tested up to:** WordPress 7.2
 
 ## Installation
 

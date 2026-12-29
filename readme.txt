@@ -3,9 +3,9 @@
 Contributors: nwjames
 Tags: tags, taxonomies, custom taxonomies, taxonomy, category
 Requires at least: 6.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 4.0.1
+Stable tag: 4.1.0
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -17,7 +17,7 @@ Supports adding one or more taxonomies (either hierarchical or tag) to any objec
 
 It then creates the taxonomy for you linking them to your post types.
 
-This plugin requires WordPress 6.9 or later and PHP 8.2 or later, and is tested with WordPress 6.9 and 7.1 and PHP 8.2 to 8.4.
+This plugin requires WordPress 6.9 or later and PHP 8.2 or later, and is tested with WordPress 6.9 and 7.2 and PHP 8.2 to 8.4.
 
 Optionally you can set values to ease administering your posts, such as:
 - Requiring posts to have a minimum and/or maximum number of terms attached.
@@ -71,6 +71,21 @@ Enter just the Name (slug) whether Hierarchical or not and the Post Types used o
 3. Go to Taxonomies > Add Taxonomy to define a taxonomy, or Taxonomies > All Taxonomies to add functions to an existing one. See the [Taxonomies](https://github.com/NeilWJames/simple-taxonomy-refreshed/blob/master/docs/taxonomies.md) page.
 
 == Changelog ==
+
+* Version 4.1.0  (in development)
+
+	This change may affect existing sites:
+
+	* CHG: Terms Control: a save made in the admin without the taxonomy (for example by another plugin, or when a post is restored from the trash) is now refused when the post already has more terms than the maximum, and the maximum for Categories is now checked when a post is saved in the classic editor or Quick Edit. Before, these posts were saved.
+
+	Other:
+
+	* Post editing: Terms Control (classic editor, Quick Edit, Bulk Edit and other saves in the admin)
+
+	* FIX: Classic editor, Quick Edit and other saves made in the admin: Terms Control no longer refuses a save that does not include the taxonomy, although the post has enough terms. The post's current terms are now counted, as the REST API check does. This affected posts restored from the trash, updates made by other plugins, users who cannot assign the terms, and, in the block editor, the saving of other plugins' meta boxes.
+	* FIX: Classic editor and Quick Edit: Terms Control on Categories counts the categories chosen. A minimum always refused the save, and a maximum was not checked when the post was saved.
+	* FIX: Bulk Edit: a post whose terms would be outside the Terms Control limits is skipped and the other posts are saved. A notice on the posts list names the skipped posts, with the reason. Before, the first such post stopped the Bulk Edit, and the posts after it were not saved.
+	* DEV: Tested against WP 7.2.
 
 * Version 4.0.1  (24/11/2026)
 
@@ -247,6 +262,10 @@ For information on earlier version changes, see the [Simple Taxonomy Refreshed C
 	
 == Upgrade Notice ==
 
+= 4.1.0 =
+
+Terms Control fixes: saves that do not include the taxonomy are no longer refused when the post has enough terms, and Categories are counted correctly. Posts already over a maximum may now be refused. See the Changelog.
+
 = 4.0.1 =
 
 Accessibility fixes. Changes: the Taxonomy Cloud block title is a heading (level 2, adjustable); the smallest cloud text is 75%; empty taxonomy labels use the WordPress defaults. See the Changelog.
@@ -256,6 +275,10 @@ Accessibility fixes. Changes: the Taxonomy Cloud block title is a heading (level
 Requires WordPress 6.9. Breaking changes: link colour removed from the blocks, Terms Merge by default will not leave posts below the Terms Control minimum. See the Changelog.
 
 == Migration Notice ==
+
+= Upgrading to 4.1.0 =
+
+* Terms Control: a save made in the admin without the taxonomy (for example by another plugin, or when a post is restored from the trash) is now refused when the post already has more terms than the maximum, and the maximum for Categories is now checked when a post is saved in the classic editor or Quick Edit. Before, these posts were saved.
 
 = Upgrading to 4.0.1 =
 
