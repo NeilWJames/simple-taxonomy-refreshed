@@ -167,11 +167,17 @@ When the maximum is 1, the editors show the terms of a hierarchical taxonomy as 
 
 ## Extra functions for existing taxonomies
 
-Click **Extra Functions** for a taxonomy in the External Taxonomies list to add the plugin's functions to it. The form has the last four tabs only, as the taxonomy itself is defined elsewhere:
+Click **Extra Functions** for a taxonomy in the External Taxonomies list to add the plugin's functions to it. As the taxonomy itself is defined elsewhere, the form has only a **Post Types** tab and the last four tabs.
+
+The **Post Types** tab gives the taxonomy to more post types, for example Categories to Pages. The post types that already use the taxonomy are ticked and cannot be changed. Save a new post type before choosing options for it on the other tabs. For Categories and Tags, **Show in Term Archives ?** decides whether their pages also list the added post types: WordPress lists only Posts there. (The pages of other taxonomies list every post type. Media files are never listed.) If you remove a post type later, its posts keep their terms, but the terms are not shown until you add it again.
+
+![Adding Pages to Categories](../images/external-post-types.png)
+
+The other tabs:
 
 ![Extra functions for Tags](../images/external-wpgraphql.png)
 
-The tabs work as described above. Check first that the function is not already provided: for example, Categories already have an admin filter, and a second one would be added.
+These tabs work as described above. Check first that the function is not already provided: for example, Categories already have an admin filter, and a second one would be added.
 
 In the demo, Tags have an admin list filter with counts, and count every post that is not in the trash:
 

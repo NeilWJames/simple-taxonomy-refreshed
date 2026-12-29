@@ -51,6 +51,7 @@ class SimpleTaxonomyRefreshed_Client {
 		add_shortcode( 'staxo_post_terms', array( __CLASS__, 'the_terms' ) );
 		add_filter( 'the_category_rss', array( __CLASS__, 'the_category_feed' ), 10, 2 );
 
+		add_action( 'pre_get_posts', array( __CLASS__, 'archive_types' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'template_redirect' ) );
 		add_filter( 'wp_title', array( __CLASS__, 'wp_title' ), 10, 2 );
 
@@ -182,6 +183,7 @@ class SimpleTaxonomyRefreshed_Client {
 	 */
 	public static function init_2() {
 		$options = get_option( OPTION_STAXO );
+		self::attach_externals( $options );
 		self::apply_count_overrides( $options );
 		// Make sure done late to allow for other cpt being defined later.
 		if ( isset( $options['taxonomies'] ) && is_array( $options['taxonomies'] ) ) {
@@ -193,6 +195,86 @@ class SimpleTaxonomyRefreshed_Client {
 					}
 				}
 			}
+		}
+	}
+
+	/**
+	 * Post types this plugin has added to external taxonomies in this request, by taxonomy.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @var array<string, string[]>
+	 */
+	private static $attached = array();
+
+	/**
+	 * Post types this plugin has added to an external taxonomy.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @param string $taxonomy taxonomy name.
+	 * @return string[]
+	 */
+	public static function attached_types( $taxonomy ) {
+		return ( isset( self::$attached[ $taxonomy ] ) ? self::$attached[ $taxonomy ] : array() );
+	}
+
+	/**
+	 * Give external taxonomies the post types chosen for them, and take away any no longer chosen.
+	 *
+	 * Post types that the taxonomy has from elsewhere are left alone.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @param array|false $options plugin options.
+	 * @return void
+	 */
+	public static function attach_externals( $options ) {
+		$externals = ( isset( $options['externals'] ) && is_array( $options['externals'] ) ? $options['externals'] : array() );
+
+		foreach ( self::$attached as $taxonomy => $types ) {
+			$wanted = ( empty( $externals[ $taxonomy ]['st_ext_types'] ) ? array() : (array) $externals[ $taxonomy ]['st_ext_types'] );
+			foreach ( array_diff( $types, $wanted ) as $type ) {
+				unregister_taxonomy_for_object_type( $taxonomy, $type );
+			}
+			self::$attached[ $taxonomy ] = array_values( array_intersect( $types, $wanted ) );
+		}
+
+		foreach ( $externals as $taxonomy => $args ) {
+			if ( empty( $args['st_ext_types'] ) || ! taxonomy_exists( $taxonomy ) ) {
+				continue;
+			}
+			foreach ( (array) $args['st_ext_types'] as $type ) {
+				if ( ! is_object_in_taxonomy( $type, $taxonomy ) && register_taxonomy_for_object_type( $taxonomy, $type ) ) {
+					self::$attached[ $taxonomy ][] = $type;
+				}
+			}
+		}
+	}
+
+	/**
+	 * List the post types added to Categories and Tags on their term pages (and feeds).
+	 *
+	 * WordPress lists only posts there. The term pages of other taxonomies already list every post type.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @param WP_Query $query the query.
+	 * @return void
+	 */
+	public static function archive_types( $query ) {
+		if ( is_admin() || ! $query->is_main_query() || ! ( $query->is_category() || $query->is_tag() ) || ! empty( $query->get( 'post_type' ) ) ) {
+			return;
+		}
+		$taxonomy = ( $query->is_category() ? 'category' : 'post_tag' );
+		$options  = get_option( OPTION_STAXO );
+		if ( empty( $options['externals'][ $taxonomy ]['st_ext_archive'] ) ) {
+			return;
+		}
+		// Media files have the status "inherit", so they are never listed.
+		$types = array_diff( self::attached_types( $taxonomy ), array( 'attachment' ) );
+		if ( ! empty( $types ) ) {
+			$query->set( 'post_type', array_merge( array( 'post' ), $types ) );
 		}
 	}
 

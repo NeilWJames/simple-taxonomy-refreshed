@@ -37,7 +37,7 @@ trait STaxo_Fixtures {
 		require_once ABSPATH . 'wp-admin/includes/template.php';
 
 		$dir = dirname( __DIR__ ) . '/includes/class-simpletaxonomyrefreshed-';
-		foreach ( array( 'admin', 'admin-config', 'admin-import', 'admin-merge', 'admin-conversion', 'admin-rename', 'admin-order' ) as $file ) {
+		foreach ( array( 'admin', 'admin-config', 'admin-import', 'admin-merge', 'admin-conversion', 'admin-rename', 'admin-order', 'admin-terms', 'admin-move', 'admin-unused', 'admin-redirects' ) as $file ) {
 			require_once $dir . $file . '.php';
 		}
 
@@ -73,6 +73,9 @@ trait STaxo_Fixtures {
 			unregister_taxonomy( 'test_locked' );
 		}
 		delete_option( OPTION_STAXO );
+		delete_option( 'staxo_redirects' );
+		// Take back any post types given to external taxonomies.
+		SimpleTaxonomyRefreshed_Client::attach_externals( false );
 		delete_transient( 'staxo_cntl_post_types' );
 		delete_transient( 'simple_taxonomy_refreshed_rewrite' );
 		foreach ( array( 'staxo_own_taxos', 'staxo_orderings', 'staxo_terms', 'staxo_taxonomies' ) as $key ) {

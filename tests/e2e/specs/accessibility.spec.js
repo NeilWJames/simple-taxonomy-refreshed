@@ -72,7 +72,11 @@ test.describe( 'Accessibility', () => {
 		await admin.visitAdminPage( LIST_URL );
 		await expectNoAxeViolations( page, '#wpbody-content .wrap' );
 
-		for ( const url of [ ADD_URL, editUrl( 'test_hier' ) ] ) {
+		for ( const url of [
+			ADD_URL,
+			editUrl( 'test_hier' ),
+			editUrl( 'category' ),
+		] ) {
 			await admin.visitAdminPage( url );
 			const tabs = page.getByRole( 'tab' );
 			const count = await tabs.count();

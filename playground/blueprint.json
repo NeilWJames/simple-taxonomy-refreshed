@@ -8,7 +8,7 @@
 	},
 	"landingPage": "/wp-admin/admin.php?page=staxo_settings",
 	"preferredVersions": {
-		"php": "8.2",
+		"php": "8.4",
 		"wp": "latest"
 	},
 	"steps": [

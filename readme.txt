@@ -17,7 +17,7 @@ Supports adding one or more taxonomies (either hierarchical or tag) to any objec
 
 It then creates the taxonomy for you linking them to your post types.
 
-This plugin requires WordPress 6.9 or later and PHP 8.2 or later, and is tested with WordPress 6.9 and 7.2 and PHP 8.2 to 8.4.
+This plugin requires WordPress 6.9 or later and PHP 8.2 or later, and is tested with WordPress 6.9 and 7.2 and PHP 8.2 to 8.5.
 
 Optionally you can set values to ease administering your posts, such as:
 - Requiring posts to have a minimum and/or maximum number of terms attached.
@@ -27,6 +27,7 @@ Optionally you can set values to ease administering your posts, such as:
 - Adding taxonomy filters to their post admin screens
 - Define which post_statuses contribute to taxonomy counts.
 - Where there are multiple taxonomies to define their display column order.
+- Giving an existing taxonomy to more post types, such as Categories to Pages.
 
 These optional functions can be applied to any taxonomy, not just the taxonomies defined by the plugin.
 
@@ -41,6 +42,9 @@ A number of support tools are available for managing your taxonomies:
 - Create terms for a taxonomy by entering them into a list.
 - Creating that list by copying terms from an existing taxonomy.
 - Merge terms together - updating their usages to be the merged term.
+- Move terms to another taxonomy with their posts.
+- Find and delete terms that are not used.
+- Redirect the old addresses of terms that have been merged, moved or renamed.
 
 Again the term manipulation tool applies to terms of any taxonomy.
 
@@ -78,6 +82,14 @@ Enter just the Name (slug) whether Hierarchical or not and the Post Types used o
 
 	* CHG: Terms Control: a save made in the admin without the taxonomy (for example by another plugin, or when a post is restored from the trash) is now refused when the post already has more terms than the maximum, and the maximum for Categories is now checked when a post is saved in the classic editor or Quick Edit. Before, these posts were saved.
 
+	New functions:
+
+	* NEW: Extra Functions: a Post Types tab gives an existing taxonomy to more post types, for example Categories to Pages. Category and Tag pages can list the added post types too.
+	* NEW: Terms Move: a new tool that moves terms to another taxonomy with their posts. A term that is already there is merged with the existing one.
+	* NEW: Unused Terms: a new tool that lists the terms no post has, whatever its status, and deletes those chosen.
+	* NEW: Term Redirects: after Terms Merge, Terms Move or Rename Taxonomy Slug, or a change of the rewrite slug, the old addresses of the term pages can lead to the new ones (301). A new page lists the redirects and removes them.
+	* NEW: Action `staxo_term_moved`, after a term has been moved to another taxonomy.
+
 	Other:
 
 	* Post editing: Terms Control (classic editor, Quick Edit, Bulk Edit and other saves in the admin)
@@ -85,7 +97,9 @@ Enter just the Name (slug) whether Hierarchical or not and the Post Types used o
 	* FIX: Classic editor, Quick Edit and other saves made in the admin: Terms Control no longer refuses a save that does not include the taxonomy, although the post has enough terms. The post's current terms are now counted, as the REST API check does. This affected posts restored from the trash, updates made by other plugins, users who cannot assign the terms, and, in the block editor, the saving of other plugins' meta boxes.
 	* FIX: Classic editor and Quick Edit: Terms Control on Categories counts the categories chosen. A minimum always refused the save, and a maximum was not checked when the post was saved.
 	* FIX: Bulk Edit: a post whose terms would be outside the Terms Control limits is skipped and the other posts are saved. A notice on the posts list names the skipped posts, with the reason. Before, the first such post stopped the Bulk Edit, and the posts after it were not saved.
+	* FIX: Rename Taxonomy Slug: the term pages of the renamed taxonomy were not found until the permalinks were saved again, unless a new rewrite slug was entered.
 	* DEV: Tested against WP 7.2.
+	* DEV: The demo site (Playground and Live Preview) uses PHP 8.4, as PHP 8.2 gets no more security fixes after 31 December 2026. The plugin still supports PHP 8.2.
 
 * Version 4.0.1  (24/11/2026)
 

@@ -63,6 +63,7 @@ function init_staxo_refreshed() { // phpcs:ignore WordPress.NamingConventions.Pr
 	// Call client classes.
 	require_once __DIR__ . '/includes/class-simpletaxonomyrefreshed-client.php';
 	require_once __DIR__ . '/includes/class-simpletaxonomyrefreshed-widget.php';
+	require_once __DIR__ . '/includes/class-simpletaxonomyrefreshed-redirects.php';
 	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound 
 	global $strw;
 	if ( ! $strw ) {
@@ -77,6 +78,9 @@ function init_staxo_refreshed() { // phpcs:ignore WordPress.NamingConventions.Pr
 	$strc = new SimpleTaxonomyRefreshed_Client();
 	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound 
 
+	// Redirects from old term addresses.
+	SimpleTaxonomyRefreshed_Redirects::hooks();
+
 	// Admin (Load when needed).
 	if ( is_admin() ) {
 		// Load admin classes.
@@ -87,14 +91,22 @@ function init_staxo_refreshed() { // phpcs:ignore WordPress.NamingConventions.Pr
 		require_once __DIR__ . '/includes/class-simpletaxonomyrefreshed-admin-order.php';
 		require_once __DIR__ . '/includes/class-simpletaxonomyrefreshed-admin-rename.php';
 		require_once __DIR__ . '/includes/class-simpletaxonomyrefreshed-admin-config.php';
+		require_once __DIR__ . '/includes/class-simpletaxonomyrefreshed-admin-terms.php';
+		require_once __DIR__ . '/includes/class-simpletaxonomyrefreshed-admin-move.php';
+		require_once __DIR__ . '/includes/class-simpletaxonomyrefreshed-admin-unused.php';
+		require_once __DIR__ . '/includes/class-simpletaxonomyrefreshed-admin-redirects.php';
 
 		if ( ! $stra ) {
 			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound 
 			$stra = SimpleTaxonomyRefreshed_Admin::get_instance();
 		}
-		$staxo_c = SimpleTaxonomyRefreshed_Admin_Conversion::get_instance();
+		// The menu shows the tools in this order: those for terms first, in alphabetical order.
+		$staxo_d = SimpleTaxonomyRefreshed_Admin_Redirects::get_instance();
 		$staxo_i = SimpleTaxonomyRefreshed_Admin_Import::get_instance();
 		$staxo_m = SimpleTaxonomyRefreshed_Admin_Merge::get_instance();
+		$staxo_c = SimpleTaxonomyRefreshed_Admin_Conversion::get_instance();
+		$staxo_v = SimpleTaxonomyRefreshed_Admin_Move::get_instance();
+		$staxo_u = SimpleTaxonomyRefreshed_Admin_Unused::get_instance();
 		$staxo_o = SimpleTaxonomyRefreshed_Admin_Order::get_instance();
 		$staxo_r = SimpleTaxonomyRefreshed_Admin_Rename::get_instance();
 		$staxo_e = SimpleTaxonomyRefreshed_Admin_Config::get_instance();

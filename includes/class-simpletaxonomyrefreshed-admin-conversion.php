@@ -265,6 +265,17 @@ class SimpleTaxonomyRefreshed_Admin_Conversion {
 				<p id="descCopyTo"><?php esc_html_e( 'The second column contains a "Copy To" checkbox; one for each taxonomy destination. Select one of them to be where the terms are to be created.', 'simple-taxonomy-refreshed' ); ?></p>
 				<p><?php esc_html_e( 'Once one of each has been selected the Copy Terms button will become active and this should be selected.', 'simple-taxonomy-refreshed' ); ?></p>
 				<p><?php esc_html_e( 'It will simply prepare a list of terms for you to select for import.', 'simple-taxonomy-refreshed' ); ?></p>
+				<p>
+				<?php
+				echo wp_kses_post(
+					sprintf(
+						// translators: %s is a link to the Terms Move tool.
+						__( 'Posts are not changed. To move terms together with their posts, use %s.', 'simple-taxonomy-refreshed' ),
+						'<a href="' . esc_url( admin_url( 'admin.php?page=' . SimpleTaxonomyRefreshed_Admin_Move::MOVE_SLUG ) ) . '">' . esc_html__( 'Terms Move', 'simple-taxonomy-refreshed' ) . '</a>'
+					)
+				);
+				?>
+				</p>
 				<p><?php esc_html_e( 'See Help above for more detailed information on usage.', 'simple-taxonomy-refreshed' ); ?></p>
 				<div id="col-container">
 					<table class="widefat" cellspacing="0">

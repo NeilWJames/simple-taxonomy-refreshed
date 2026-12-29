@@ -150,6 +150,8 @@ class SimpleTaxonomyRefreshed_Admin_Config {
 					wp_cache_delete( 'staxo_taxonomies' );
 					wp_cache_delete( 'staxo_orderings' );
 					update_option( OPTION_STAXO, $import['config'], true );
+					// The control cache reads the post types of the external taxonomies.
+					SimpleTaxonomyRefreshed_Client::attach_externals( $import['config'] );
 					SimpleTaxonomyRefreshed_Client::refresh_term_cntl_cache();
 					add_settings_error( 'simple-taxonomy-refreshed', 'settings_updated', __( 'OK. Configuration is restored.', 'simple-taxonomy-refreshed' ), 'updated' );
 					self::import_notices( $import );

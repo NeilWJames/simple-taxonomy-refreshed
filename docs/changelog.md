@@ -8,6 +8,14 @@
 
 ### Changes
 
+#### New functions
+
+* NEW: Extra Functions: a Post Types tab gives an existing taxonomy to more post types, for example Categories to Pages. Category and Tag pages can list the added post types too.
+* NEW: Terms Move: a new tool that moves terms to another taxonomy with their posts. A term that is already there is merged with the existing one.
+* NEW: Unused Terms: a new tool that lists the terms no post has, whatever its status, and deletes those chosen.
+* NEW: Term Redirects: after Terms Merge, Terms Move or Rename Taxonomy Slug, or a change of the rewrite slug, the old addresses of the term pages can lead to the new ones (301). A new page lists the redirects and removes them.
+* NEW: Action `staxo_term_moved`, after a term has been moved to another taxonomy.
+
 #### Post editing: Terms Control (classic editor, Quick Edit, Bulk Edit and other saves in the admin)
 
 * FIX: Classic editor, Quick Edit and other saves made in the admin: Terms Control no longer refuses a save that does not include the taxonomy, although the post has enough terms. The post's current terms are now counted, as the REST API check does. This affected posts restored from the trash, updates made by other plugins, users who cannot assign the terms, and, in the block editor, the saving of other plugins' meta boxes.
@@ -16,7 +24,10 @@
 
 #### Other
 
+* FIX: Rename Taxonomy Slug: the term pages of the renamed taxonomy were not found until the permalinks were saved again, unless a new rewrite slug was entered.
 * DEV: Tested against WP 7.2.
+* DEV: The end-to-end tests wait until the plugin is active before they start.
+* DEV: The demo site (Playground and Live Preview) uses PHP 8.4, as PHP 8.2 gets no more security fixes after 31 December 2026. The plugin still supports PHP 8.2.
 
 ## Version 4.0.1  (24/11/2026)
 

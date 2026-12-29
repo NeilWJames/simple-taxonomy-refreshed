@@ -17,10 +17,10 @@ The examples and screenshots in these pages all come from that demo site. [The d
 - **Orders the taxonomy columns** of the admin post lists.
 - **Shows the terms of a post** after its content, with a shortcode, or with the Display Post Terms block.
 - **Shows a term cloud or list** with the Taxonomy Cloud block or the widget.
-- **Provides tools for terms:** import a list of terms, copy terms from one taxonomy to another, merge terms, rename a taxonomy, and export or import the whole configuration.
+- **Provides tools for terms:** import a list of terms, copy or move terms from one taxonomy to another, merge terms, delete unused terms, redirect the old addresses of terms, rename a taxonomy, and export or import the whole configuration.
 - **Supports WPGraphQL.**
 
-The extra functions (term limits, admin list filter, term counts, list order and WPGraphQL) work for any taxonomy, not only those defined by the plugin.
+The extra functions (term limits, admin list filter, term counts, list order and WPGraphQL) work for any taxonomy, not only those defined by the plugin. An existing taxonomy can also be given to more post types, such as Categories to Pages.
 
 ## Documentation
 
@@ -30,7 +30,7 @@ The extra functions (term limits, admin list filter, term counts, list order and
 | [Taxonomies](taxonomies.md) | The Taxonomies menu. Adding and changing a taxonomy: every tab of the form. Extra functions for existing taxonomies. Export PHP and deleting a taxonomy. |
 | [Editing posts](post-editing.md) | Term limits in the block editor, the classic editor and Quick Edit. The admin post lists: columns, filters and term counts. |
 | [Showing terms on the site](display.md) | Terms after the post content, the `[staxo_post_terms]` shortcode, the Display Post Terms and Taxonomy Cloud blocks, and the widget. |
-| [Tools](tools.md) | Taxonomy List Order, Configuration Export/Import, Rename Taxonomy Slug, Terms Migrate, Terms Import and Terms Merge. |
+| [Tools](tools.md) | Taxonomy List Order, Configuration Export/Import, Rename Taxonomy Slug, Terms Migrate, Terms Import, Terms Merge, Terms Move, Unused Terms and Term Redirects. |
 | [Filters](filters.md) | Filters for developers. |
 | [Changelog](changelog.md) | Changes in each version. |
 | [Security](SECURITY.md) | How to report a security problem. |

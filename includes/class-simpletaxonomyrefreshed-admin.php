@@ -893,6 +893,8 @@ class SimpleTaxonomyRefreshed_Admin {
 			'st_cc_min'          => 0,
 			'st_cc_max'          => 0,
 			'st_feed'            => 0,
+			'st_ext_types'       => array(),
+			'st_ext_archive'     => 1,
 		);
 	}
 
@@ -1185,6 +1187,60 @@ class SimpleTaxonomyRefreshed_Admin {
 	}
 
 	/**
+	 * Output the Post Types tab of the form for an external taxonomy.
+	 *
+	 * Post types that WordPress, a theme or another plugin gave the taxonomy are shown ticked and cannot be changed.
+	 *
+	 * @since 4.1.0
+	 *
+	 * @param array $taxonomy taxonomy data, with its current post types in objects.
+	 * @return void
+	 */
+	private static function external_types_tab( $taxonomy ) {
+		$added = (array) $taxonomy['st_ext_types'];
+		$own   = array_diff( (array) $taxonomy['objects'], SimpleTaxonomyRefreshed_Client::attached_types( $taxonomy['name'] ) );
+		?>
+					<div id="posttypes" class="meta-box-sortabless" role="tabpanel" aria-labelledby="tab-posttypes" tabindex="0">
+						<div class="postbox">
+							<h3 class="hndle"><span><?php esc_html_e( 'Post Types', 'simple-taxonomy-refreshed' ); ?></span></h3>
+							<div class="inside">
+								<table class="form-table" style="clear:none;">
+									<tr>
+										<th scope="row"><span id="pt_ext"><?php esc_html_e( 'Post types', 'simple-taxonomy-refreshed' ); ?></span></th>
+										<td><div role="group" aria-labelledby="pt_ext" aria-describedby="post_types_ext">
+											<?php
+											foreach ( self::get_object_types() as $type ) {
+												$is_own = in_array( $type->name, $own, true );
+												echo '<label class="inline">';
+												echo '<input type="checkbox" ' . checked( true, $is_own || in_array( $type->name, $added, true ), false ) . disabled( $is_own, true, false );
+												echo ' name="st_ext_types[]" value="' . esc_attr( $type->name ) . '" />';
+												echo esc_html( $type->label ) . '</label>' . "\n";
+											}
+											?>
+											</div><span class="description" id="post_types_ext"><?php esc_html_e( 'Select other post types that will use this taxonomy too. Those that cannot be changed already use it.', 'simple-taxonomy-refreshed' ); ?><br />
+											<?php esc_html_e( 'Save a new post type before choosing options for it on the other tabs.', 'simple-taxonomy-refreshed' ); ?><br />
+											<?php esc_html_e( 'If a post type is removed later, its posts keep their terms, but the terms are not shown until it is added again.', 'simple-taxonomy-refreshed' ); ?></span>
+										</td>
+									</tr>
+									<?php
+									// WordPress lists every post type on the term pages of other taxonomies.
+									if ( in_array( $taxonomy['name'], array( 'category', 'post_tag' ), true ) ) {
+										self::option_yes_no(
+											$taxonomy,
+											'st_ext_archive',
+											esc_html__( 'Show in Term Archives ?', 'simple-taxonomy-refreshed' ),
+											esc_html__( 'Category and Tag pages normally list only Posts. Whether to list the added post types there too.', 'simple-taxonomy-refreshed' )
+										);
+									}
+									?>
+								</table>
+							</div>
+						</div>
+					</div>
+		<?php
+	}
+
+	/**
 	 * Build HTML for form custom taxonomy, add with list on right column
 	 *
 	 * @param array|null $taxonomy taxonomy data (null when adding a new taxonomy).
@@ -1342,6 +1398,10 @@ class SimpleTaxonomyRefreshed_Admin {
 				<p><?php esc_html_e( 'The taxonomy definition options are spread across 7 tabs. The remaining 4 are for integrating the taxonomy.', 'simple-taxonomy-refreshed' ); ?></p>
 			<?php } else { ?>
 				<p><?php esc_html_e( 'The taxonomy is defined outside this plugin. These inputs are for integrating the taxonomy.', 'simple-taxonomy-refreshed' ); ?></p>
+				<input type="hidden" id="show_ui" name="show_ui" value="<?php echo esc_attr( $taxonomy['show_ui'] ); ?>" />
+				<input type="hidden" id="name" name="name" value="<?php echo esc_attr( $taxonomy['name'] ); ?>" />
+				<input type="hidden" id="hierarchical" name="hierarchical" value="<?php echo esc_attr( (int) $taxonomy['hierarchical'] ); ?>" />
+				<input type="hidden" id="st_update_count_callback" name="st_update_count_callback" value="<?php echo esc_attr( $taxonomy['st_update_count_callback'] ); ?>" />
 				<p><strong><?php esc_html_e( 'Note that these functionalities may already be defined for the taxonomy. Please check before defining then here.', 'simple-taxonomy-refreshed' ); ?></strong></p>
 			<?php } ?>
 
@@ -1356,10 +1416,10 @@ class SimpleTaxonomyRefreshed_Admin {
 							<?php self::tab_button( 'permissions', __( 'Permissions', 'simple-taxonomy-refreshed' ), false ); ?>
 							<?php self::tab_button( 'rest', __( 'REST', 'simple-taxonomy-refreshed' ), false ); ?>
 							<?php self::tab_button( 'other', __( 'Other', 'simple-taxonomy-refreshed' ), false ); ?>
-							<?php self::tab_button( 'wpgraphql', __( 'WPGraphQL', 'simple-taxonomy-refreshed' ), false ); ?>
 						<?php } else { ?>
-							<?php self::tab_button( 'wpgraphql', __( 'WPGraphQL', 'simple-taxonomy-refreshed' ), true ); ?>
+							<?php self::tab_button( 'posttypes', __( 'Post Types', 'simple-taxonomy-refreshed' ), true ); ?>
 						<?php } ?>
+						<?php self::tab_button( 'wpgraphql', __( 'WPGraphQL', 'simple-taxonomy-refreshed' ), false ); ?>
 						<?php self::tab_button( 'adm_filter', __( 'Admin List Filter', 'simple-taxonomy-refreshed' ), false ); ?>
 						<?php self::tab_button( 'callback', __( 'Term Count', 'simple-taxonomy-refreshed' ), false ); ?>
 						<?php self::tab_button( 'countt', __( 'Term Control', 'simple-taxonomy-refreshed' ), false ); ?>
@@ -1946,14 +2006,11 @@ class SimpleTaxonomyRefreshed_Admin {
 						</div>
 					</div>
 
-					<div id="wpgraphql" class="meta-box-sortabless is-hidden" role="tabpanel" aria-labelledby="tab-wpgraphql" tabindex="0">
 					<?php } else { ?>
-					<input type="hidden" id="show_ui" name="show_ui" value="<?php echo esc_attr( $taxonomy['show_ui'] ); ?>" />
-					<div id="wpgraphql" class="meta-box-sortabless" role="tabpanel" aria-labelledby="tab-wpgraphql" tabindex="0">
-					<input type="hidden" id="name" name="name" value="<?php echo esc_attr( $taxonomy['name'] ); ?>" />
-					<input type="hidden" id="hierarchical" name="hierarchical" value="<?php echo esc_attr( (int) $taxonomy['hierarchical'] ); ?>" />
-					<input type="hidden" id="st_update_count_callback" name="st_update_count_callback" value="<?php echo esc_attr( $taxonomy['st_update_count_callback'] ); ?>" />
+						<?php self::external_types_tab( $taxonomy ); ?>
 					<?php } ?>
+
+					<div id="wpgraphql" class="meta-box-sortabless is-hidden" role="tabpanel" aria-labelledby="tab-wpgraphql" tabindex="0">
 						<div class="postbox">
 							<h3 class="hndle"><span><?php esc_html_e( 'WPGraphQL Support', 'simple-taxonomy-refreshed' ); ?></span></h3>
 							<div class="inside">
@@ -2279,7 +2336,12 @@ class SimpleTaxonomyRefreshed_Admin {
 	 */
 	public static function clean_taxonomy_fields( $source, $missing = 'empty' ) {
 		$taxonomy = array();
-		foreach ( SimpleTaxonomyRefreshed_Client::get_taxonomy_default_fields() as $field => $default_value ) {
+		$fields   = SimpleTaxonomyRefreshed_Client::get_taxonomy_default_fields();
+		if ( 'skip' === $missing ) {
+			// An external taxonomy also has settings of its own.
+			$fields += self::external_defaults();
+		}
+		foreach ( $fields as $field => $default_value ) {
 			if ( ! array_key_exists( $field, $source ) ) {
 				if ( 'skip' !== $missing ) {
 					$taxonomy[ $field ] = ( 'default' === $missing ? $default_value : '' );
@@ -2824,6 +2886,11 @@ class SimpleTaxonomyRefreshed_Admin {
 		// Clear cache if there.
 		delete_transient( 'staxo_sel_' . $staxo );
 
+		// Redirect the old addresses of the term pages, if they have changed.
+		if ( '!impossible!' !== $new_slug ) {
+			SimpleTaxonomyRefreshed_Redirects::add_base( $old_tax, $taxonomy );
+		}
+
 		if ( $new_slug !== $old_slug ) {
 			// Change in rewrite rules - Flush !
 			// Ensure taxonomy entries updated before any flush.
@@ -2878,6 +2945,9 @@ class SimpleTaxonomyRefreshed_Admin {
 		$current_options['externals'][ $staxo ] = $taxonomy;
 
 		update_option( OPTION_STAXO, $current_options, true );
+
+		// The control cache below reads the taxonomy's post types, so change them now.
+		SimpleTaxonomyRefreshed_Client::attach_externals( $current_options );
 
 		// Force cache refresh.
 		wp_cache_delete( 'staxo_own_taxos', '' );

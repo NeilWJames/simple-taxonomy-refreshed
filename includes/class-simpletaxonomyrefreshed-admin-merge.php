@@ -214,6 +214,9 @@ class SimpleTaxonomyRefreshed_Admin_Merge {
 				} elseif ( null !== $control ) {
 					echo '<p>' . esc_html__( 'No posts will have fewer than the minimum number of terms after this merge.', 'simple-taxonomy-refreshed' ) . '</p>';
 				}
+				if ( is_taxonomy_viewable( $tax_obj ) ) {
+					SimpleTaxonomyRefreshed_Admin_Move::redirect_option();
+				}
 				echo '<input type="hidden" name="taxonomy" id="taxonomy" value="' . esc_attr( $taxonomy ) . '" />';
 				echo '<input type="hidden" name="phase" id="phase" value="four" />';
 				echo '<input type="hidden" name="destination" id="destination" value="' . esc_attr( (string) $destination ) . '" />';
@@ -278,6 +281,14 @@ class SimpleTaxonomyRefreshed_Admin_Merge {
 					// phpcs:ignore WordPress.Security.EscapeOutput
 					echo ob_get_clean();
 					wp_die();
+				}
+
+				// The old addresses, before anything changes.
+				$addresses = array();
+				if ( isset( $_POST['redirect'] ) ) {
+					foreach ( $sources as $source ) {
+						$addresses[ SimpleTaxonomyRefreshed_Redirects::address( get_term( $source, $taxonomy ) ) ] = $destination;
+					}
 				}
 
 				// One %d placeholder per term taxonomy id.
@@ -374,6 +385,13 @@ class SimpleTaxonomyRefreshed_Admin_Merge {
 
 				// rebuild cache - including the _children option.
 				clean_taxonomy_cache( $taxonomy );
+
+				// Earlier redirects to a source term now lead to the destination, even when no new ones are wanted.
+				$redirected = SimpleTaxonomyRefreshed_Redirects::add_terms( $addresses, array_fill_keys( $sources, $destination ), 'merge' );
+				if ( $redirected > 0 ) {
+					// translators: %s is a number.
+					echo '<p>' . esc_html( sprintf( __( 'Old addresses redirected: %s', 'simple-taxonomy-refreshed' ), number_format_i18n( $redirected ) ) ) . '</p>';
+				}
 
 				// Output result.
 				$dest_obj = get_term( $destination, $taxonomy );

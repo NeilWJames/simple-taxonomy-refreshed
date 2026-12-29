@@ -4,7 +4,8 @@
  * Run with `npm run screenshots` (config: playground/playwright.config.js). Each image is
  * written to images/<name>.png; the name is the one the docs use. The tests run in file
  * order and share one logged-in page. Those that change the site (Terms Import, Terms
- * Merge) come last, so the other screenshots show the demo content as created.
+ * Merge, Terms Move) come last, so the other screenshots show the demo content as created.
+ * Term Redirects follows them, to list the redirects that they add.
  */
 const path = require( 'path' );
 const { test, expect } = require( '@playwright/test' );
@@ -21,8 +22,8 @@ let page;
 /**
  * Save a screenshot of part of the page.
  *
- * @param {string}                                 name   Image name (no extension).
- * @param {import('@playwright/test').Locator=}    target What to capture; default: the admin page content.
+ * @param {string}                              name   Image name (no extension).
+ * @param {import('@playwright/test').Locator=} target What to capture; default: the admin page content.
  */
 async function shot( name, target ) {
 	await ( target ?? page.locator( '#wpbody-content' ) ).screenshot( {
@@ -92,8 +93,8 @@ async function showTab( name ) {
  */
 async function openEditor( url ) {
 	await admin( url );
-	await page.waitForFunction(
-		() => window.wp?.data?.select( 'core/editor' )?.getCurrentPostId?.()
+	await page.waitForFunction( () =>
+		window.wp?.data?.select( 'core/editor' )?.getCurrentPostId?.()
 	);
 	await page.evaluate( () => {
 		const prefs = window.wp.data.dispatch( 'core/preferences' );
@@ -198,7 +199,9 @@ test( 'add taxonomy form', async () => {
 } );
 
 test( 'taxonomy form tabs (Genres)', async () => {
-	await admin( 'admin.php?page=staxo_settings&action=edit&taxonomy_name=genre' );
+	await admin(
+		'admin.php?page=staxo_settings&action=edit&taxonomy_name=genre'
+	);
 	const tabs = {
 		'Main Options': 'tab-main',
 		Visibility: 'tab-visibility',
@@ -216,7 +219,9 @@ test( 'taxonomy form tabs (Genres)', async () => {
 } );
 
 test( 'Admin List Filter and Term Count tabs (Topics)', async () => {
-	await admin( 'admin.php?page=staxo_settings&action=edit&taxonomy_name=topic' );
+	await admin(
+		'admin.php?page=staxo_settings&action=edit&taxonomy_name=topic'
+	);
 	await showTab( 'Admin List Filter' );
 	await shot( 'tab-admin-filter', formWrap() );
 	await showTab( 'Term Count' );
@@ -241,11 +246,25 @@ test( 'extra functions for Tags', async () => {
 	await admin(
 		'admin.php?page=staxo_settings&action=edit&taxonomy_name=post_tag'
 	);
+	// The form opens on Post Types.
+	await showTab( 'WPGraphQL' );
 	await shot( 'external-wpgraphql', formWrap() );
 	await showTab( 'Admin List Filter' );
 	await shot( 'external-admin-filter', formWrap() );
 	await showTab( 'Term Count' );
 	await shot( 'external-term-count', formWrap() );
+} );
+
+test( 'more post types for Categories', async () => {
+	await admin(
+		'admin.php?page=staxo_settings&action=edit&taxonomy_name=category'
+	);
+	// Ticked for the picture only: the form is not saved.
+	await page
+		.getByRole( 'tabpanel', { name: 'Post Types' } )
+		.getByRole( 'checkbox', { name: 'Pages' } )
+		.check();
+	await shot( 'external-post-types', formWrap() );
 } );
 
 test( 'Export PHP (Genres)', async () => {
@@ -257,7 +276,9 @@ test( 'Export PHP (Genres)', async () => {
 		.getByRole( 'link', { name: 'Export PHP - Genres', exact: true } )
 		.click();
 	// Saved for the docs, not an image.
-	await ( await download ).saveAs( path.join( ARTIFACTS, 'genre-export.php' ) );
+	await (
+		await download
+	).saveAs( path.join( ARTIFACTS, 'genre-export.php' ) );
 } );
 
 test( 'posts list: columns and filters', async () => {
@@ -327,7 +348,10 @@ test( 'block editor: taxonomy panels', async () => {
 		try {
 			await expect(
 				page
-					.getByRole( 'radiogroup', { name: 'Sections', exact: true } )
+					.getByRole( 'radiogroup', {
+						name: 'Sections',
+						exact: true,
+					} )
 					.getByRole( 'radio', { name: 'News', exact: true } )
 			).toBeVisible();
 		} catch ( error ) {
@@ -353,7 +377,7 @@ test( 'block editor: taxonomy panels', async () => {
 test( 'block editor: Terms Control notices', async () => {
 	await editFromList( 'edit.php?post_status=draft', 'Rock notes (draft)' );
 	const notice = page
-		.locator( '.components-notice__content' )
+		.locator( '.components-notice, .notices-inline-notices__notice' )
 		.filter( { hasText: 'Audiences' } )
 		.first();
 	await expect( notice ).toBeVisible();
@@ -371,7 +395,7 @@ test( 'block editor: Terms Control notices', async () => {
 		.click();
 	await expect(
 		page
-			.locator( '.components-notice__content' )
+			.locator( '.components-notice, .notices-inline-notices__notice' )
 			.filter( { hasText: 'Not enough terms' } )
 			.first()
 	).toBeVisible();
@@ -419,7 +443,8 @@ test( 'Configuration Export/Import', async () => {
 
 test( 'Rename Taxonomy Slug', async () => {
 	await admin( 'admin.php?page=staxo_rename' );
-	await page.locator( 'input#colour' ).check();
+	// Genres uses rewrite, so its rewrite slug and the redirect option are shown.
+	await page.locator( 'input#genre' ).check();
 	await shot( 'rename' );
 } );
 
@@ -437,6 +462,17 @@ test( 'Terms Migrate', async () => {
 	await page.locator( '#staxo_convert' ).click();
 	await expect( page.locator( '#import_content' ) ).not.toBeEmpty();
 	await shot( 'terms-migrate-result' );
+} );
+
+test( 'Unused Terms', async () => {
+	await admin( 'admin.php?page=staxo_unused' );
+	await page
+		.getByLabel( 'Taxonomy', { exact: true } )
+		.selectOption( 'topic' );
+	await page.getByRole( 'button', { name: 'Find unused terms' } ).click();
+	// Nothing is deleted.
+	await page.getByRole( 'checkbox', { name: /Quantum$/ } ).check();
+	await shot( 'unused-terms' );
 } );
 
 test( 'Terms Import', async () => {
@@ -485,4 +521,33 @@ test( 'Terms Merge', async () => {
 
 	await expect( page.getByText( 'All objects updated' ) ).toBeVisible();
 	await shot( 'terms-merge-5' );
+} );
+
+test( 'Terms Move', async () => {
+	const step = ( name ) => page.getByRole( 'button', { name, exact: true } );
+
+	await admin( 'admin.php?page=staxo_move' );
+	await page.getByLabel( 'Move terms from' ).selectOption( 'genre' );
+	await page.getByLabel( 'Move terms to' ).selectOption( 'category' );
+	await shot( 'terms-move-1' );
+	await step( 'Choose terms' ).click();
+
+	await page.getByRole( 'checkbox', { name: /Jazz$/ } ).check();
+	await page.getByRole( 'checkbox', { name: /Bebop$/ } ).check();
+	await shot( 'terms-move-2' );
+	await step( 'Check the move' ).click();
+
+	await expect( page.getByText( '2 terms will be moved:' ) ).toBeVisible();
+	await shot( 'terms-move-3' );
+	await step( 'Move the terms' ).click();
+
+	await expect( page.getByText( 'Terms moved: 2' ) ).toBeVisible();
+	await shot( 'terms-move-4' );
+} );
+
+test( 'Term Redirects', async () => {
+	await admin( 'admin.php?page=staxo_redirects' );
+	// One from Terms Merge and two from Terms Move.
+	await expect( page.locator( '#wpbody-content tbody tr' ) ).toHaveCount( 3 );
+	await shot( 'term-redirects' );
 } );

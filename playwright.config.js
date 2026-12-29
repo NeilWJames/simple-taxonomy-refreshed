@@ -36,6 +36,11 @@ const { port, ...baseWebServer } = baseConfig.webServer;
 module.exports = defineConfig( {
 	...baseConfig,
 	testDir: path.join( __dirname, 'tests/e2e/specs' ),
+	// Wait for the plugin to be active, then log in (the base config's set-up).
+	globalSetup: [
+		require.resolve( './tests/e2e/global-setup.js' ),
+		baseConfig.globalSetup,
+	],
 	timeout: 300_000,
 	expect: { timeout: 20_000 },
 	use: {

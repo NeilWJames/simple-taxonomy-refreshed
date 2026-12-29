@@ -43,3 +43,11 @@ The following filters are available for this plug-in:
 * staxo_widget_tag_list_args
 
     Modifies the list get_terms arguments.
+
+# Actions
+
+* staxo_term_moved
+
+    Runs after Terms Move has moved a term to another taxonomy.
+    
+    Receives the term's id before the move, its id now (different only if it was merged into an existing term), the taxonomy it was in and the taxonomy it is in now.

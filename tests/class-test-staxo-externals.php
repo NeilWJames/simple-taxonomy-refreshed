@@ -597,4 +597,127 @@ class Test_STaxo_Externals extends STaxo_Test_Case {
 		$this->assertStringContainsString( '(_update_generic_term_count)', $html );
 		$this->assertMatchesRegularExpression( "/id=\"st_cb_override\"[^>]*checked='checked'/", $html );
 	}
+
+	/**
+	 * Post types added to an external taxonomy use it at once, and stop when they are taken away.
+	 */
+	public function test_external_added_types() {
+		$this->submit_external( $this->external_form( 'category', array( 'st_ext_types' => array( 'page' ) ) ) );
+		$saved = get_option( OPTION_STAXO )['externals']['category'];
+		$this->assertSame( array( 'page' ), array_values( $saved['st_ext_types'] ) );
+		$this->assertTrue( is_object_in_taxonomy( 'page', 'category' ) );
+		$this->assertSame( array( 'page' ), SimpleTaxonomyRefreshed_Client::attached_types( 'category' ) );
+
+		// The post type the taxonomy already has is not the plugin's to take away.
+		$this->submit_external( $this->external_form( 'category', array( 'st_ext_types' => array( 'post' ) ) ) );
+		$this->assertFalse( is_object_in_taxonomy( 'page', 'category' ) );
+		$this->assertTrue( is_object_in_taxonomy( 'post', 'category' ) );
+		$this->submit_external( $this->external_form( 'category' ) );
+		$this->assertTrue( is_object_in_taxonomy( 'post', 'category' ) );
+	}
+
+	/**
+	 * Post types are added on init, and unknown post types and taxonomies do no harm.
+	 */
+	public function test_external_added_types_init() {
+		update_option(
+			OPTION_STAXO,
+			array(
+				'externals' => array(
+					'ext_topic' => array( 'st_ext_types' => array( 'page', 'no_such_type' ) ),
+					'ext_gone'  => array( 'st_ext_types' => array( 'page' ) ),
+				),
+			)
+		);
+		SimpleTaxonomyRefreshed_Client::init_2();
+		$this->assertSame( array( 'page' ), SimpleTaxonomyRefreshed_Client::attached_types( 'ext_topic' ) );
+		$this->assertSame( array( 'post', 'page' ), array_values( get_taxonomy( 'ext_topic' )->object_type ) );
+	}
+
+	/**
+	 * Terms Control applies to an added post type as soon as both are saved.
+	 */
+	public function test_external_added_types_control() {
+		$this->save_topic_control( array( 'st_ext_types' => array( 'page' ) ) );
+		$cache = SimpleTaxonomyRefreshed_Client::refresh_term_cntl_cache( false );
+		$this->assertArrayHasKey( 'ext_topic', $cache['page'] );
+		$this->assertArrayHasKey( 'ext_topic', $cache['post'] );
+	}
+
+	/**
+	 * Category and Tag pages list the added post types, unless that is switched off.
+	 */
+	public function test_external_added_types_archive() {
+		$cat  = self::factory()->category->create();
+		$post = self::factory()->post->create();
+		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		wp_set_object_terms( $post, $cat, 'category' );
+		wp_set_object_terms( $page, $cat, 'category' );
+		$listed = function () use ( $cat ) {
+			$this->go_to( home_url( '/?cat=' . $cat ) );
+			return wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' );
+		};
+
+		$this->assertSame( array( $post ), $listed() );
+
+		$this->submit_external( $this->external_form( 'category', array( 'st_ext_types' => array( 'page' ) ) ) );
+		set_current_screen( 'front' );
+		$this->assertEqualSets( array( $post, $page ), $listed() );
+		$this->go_to( home_url( '/' ) );
+		$this->assertNotContains( $page, wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ), 'The home page is not changed' );
+
+		$this->submit_external(
+			$this->external_form(
+				'category',
+				array(
+					'st_ext_types'   => array( 'page' ),
+					'st_ext_archive' => '0',
+				)
+			)
+		);
+		$this->assertSame( array( $post ), $listed() );
+	}
+
+	/**
+	 * The Post Types tab: the taxonomy's own post types are fixed; only Categories and Tags have the archive option.
+	 */
+	public function test_external_types_tab() {
+		$this->submit_external( $this->external_form( 'category', array( 'st_ext_types' => array( 'page' ) ) ) );
+		$form = static function ( $name ) {
+			$_GET = array(
+				'action'        => 'edit',
+				'taxonomy_name' => $name,
+			);
+			ob_start();
+			SimpleTaxonomyRefreshed_Admin::page_manage();
+			return ob_get_clean();
+		};
+
+		$html = $form( 'category' );
+		$this->assertMatchesRegularExpression( '#checked=.checked.\s+disabled=.disabled. name="st_ext_types\[\]" value="post"#', $html );
+		$this->assertMatchesRegularExpression( '#checked=.checked. name="st_ext_types\[\]" value="page"#', $html );
+		$this->assertStringContainsString( 'name="st_ext_archive"', $html );
+		$this->assertStringNotContainsString( 'name="st_ext_archive"', $form( 'ext_topic' ) );
+	}
+
+	/**
+	 * The added post types survive a config export and import.
+	 */
+	public function test_external_added_types_import() {
+		$import = SimpleTaxonomyRefreshed_Admin_Config::prepare_import(
+			array(
+				'externals' => array(
+					'category' => array(
+						'st_ext_types'   => array( 'page' ),
+						'st_ext_archive' => '0',
+					),
+				),
+			),
+			false
+		);
+		$this->assertSame( array(), $import['skipped'] );
+		$this->assertSame( 0, $import['ignored'] );
+		$this->assertSame( array( 'page' ), $import['config']['externals']['category']['st_ext_types'] );
+		$this->assertSame( '0', $import['config']['externals']['category']['st_ext_archive'] );
+	}
 }

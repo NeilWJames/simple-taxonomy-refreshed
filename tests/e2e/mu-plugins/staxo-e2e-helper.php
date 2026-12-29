@@ -34,8 +34,9 @@ add_filter(
 );
 
 /**
- * Register the helper routes (namespace staxo-e2e/v1). Administrators only.
+ * Register the helper routes (namespace staxo-e2e/v1). Administrators only, except /ready.
  *
+ * GET  /ready  Whether the plugin is active yet: { "ready": true } (tests/e2e/global-setup.js waits for it).
  * POST /reset  Delete the STR settings and the terms of the taxonomies they define.
  * POST /config Load a configuration fixture from tests/files (body: { "file": "staxo-config-suite.json" }).
  *
@@ -45,6 +46,18 @@ function staxo_e2e_register_routes() {
 	$permission = static function () {
 		return current_user_can( 'manage_options' );
 	};
+
+	register_rest_route(
+		'staxo-e2e/v1',
+		'/ready',
+		array(
+			'methods'             => 'GET',
+			'callback'            => static function () {
+				return rest_ensure_response( array( 'ready' => defined( 'OPTION_STAXO' ) ) );
+			},
+			'permission_callback' => '__return_true',
+		)
+	);
 
 	register_rest_route(
 		'staxo-e2e/v1',
@@ -124,6 +137,7 @@ function staxo_e2e_reset() {
 	}
 
 	delete_option( OPTION_STAXO );
+	delete_option( 'staxo_redirects' );
 	staxo_e2e_clear_caches( is_array( $options ) ? $options : array() );
 
 	return rest_ensure_response( array( 'deleted' => $deleted ) );

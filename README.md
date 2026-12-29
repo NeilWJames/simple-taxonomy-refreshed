@@ -27,6 +27,7 @@ Optionally you can set values to ease administering your posts, such as:
 - Adding taxonomy filters to their post admin screens
 - Define which post_statuses contribute to taxonomy counts.
 - Where there are multiple taxonomies to define their display column order.
+- Giving an existing taxonomy to more post types, such as Categories to Pages.
 
 These optional functions can be applied to any taxonomy, not just the taxonomies defined by the plugin.
 
@@ -41,6 +42,9 @@ A number of support tools are available for managing all your taxonomies :
 - Create terms for a taxonomy by entering them into a list.
 - Creating that list by copying terms from an existing taxonomy.
 - Merge terms together - updating their usages to be the merged term.
+- Move terms to another taxonomy with their posts.
+- Find and delete terms that are not used.
+- Redirect the old addresses of terms that have been merged, moved or renamed.
 
 Additional information on plugin usage is available in the help pulldown area of the screens, and in the [documentation](docs/readme.md).
 

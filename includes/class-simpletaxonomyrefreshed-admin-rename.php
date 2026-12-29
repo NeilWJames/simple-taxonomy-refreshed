@@ -138,14 +138,15 @@ class SimpleTaxonomyRefreshed_Admin_Rename {
 			}
 			$new_taxonomy['query_var'] = $new_query;
 
-			// A change in rewrite slug requires a flush of the rewrite rules.
+			// The rewrite rules hold the query var, and the taxonomy name when there is no rewrite slug,
+			// so they need a flush at next init even if the rewrite slug is not changed.
+			$old_taxonomy = $current_options['taxonomies'][ $taxonomy ];
 			if ( (bool) $taxonomy_obj->rewrite ) {
-				if ( '' !== $new_rewrite && $new_rewrite !== $new_taxonomy['st_slug'] ) {
+				if ( '' !== $new_rewrite ) {
 					// update options.
 					$new_taxonomy['st_slug'] = $new_rewrite;
-					// need a flush of the rewrite rules at next init.
-					set_transient( 'simple_taxonomy_refreshed_rewrite', true, 0 );
 				}
+				set_transient( 'simple_taxonomy_refreshed_rewrite', true, 0 );
 			}
 
 			// possibly update the list orderings.
@@ -219,7 +220,14 @@ class SimpleTaxonomyRefreshed_Admin_Rename {
 				delete_option( 'default_term_' . $taxonomy );
 			}
 
+			// Earlier redirects follow the change of name; new ones are only added if wanted.
+			SimpleTaxonomyRefreshed_Redirects::rename_taxonomy( $taxonomy, $new_slug );
+			$redirected = ( isset( $_POST['redirect'] ) && SimpleTaxonomyRefreshed_Redirects::add_base( $old_taxonomy, $new_taxonomy ) );
+
 			add_settings_error( 'simple-taxonomy-refreshed', 'terms_updated', esc_html__( 'Taxonomy slug changed.', 'simple-taxonomy-refreshed' ), 'updated' );
+			if ( $redirected ) {
+				add_settings_error( 'simple-taxonomy-refreshed', 'terms_updated', esc_html__( 'The old addresses of the term pages are redirected to the new ones.', 'simple-taxonomy-refreshed' ), 'updated' );
+			}
 			if ( empty( $updated ) ) {
 				add_settings_error( 'simple-taxonomy-refreshed', 'terms_updated', esc_html__( 'Done, no terms were migrated.', 'simple-taxonomy-refreshed' ), 'updated' );
 			} else {
@@ -326,6 +334,7 @@ class SimpleTaxonomyRefreshed_Admin_Rename {
 				<p><?php esc_html_e( 'Existing value: ', 'simple-taxonomy-refreshed' ); ?><span id="curr_rewrite">&nbsp;</span></p>
 				<p><label for="new_rewrite" ><?php esc_html_e( 'New value:', 'simple-taxonomy-refreshed' ); ?></label>
 				<input type="text" name="new_rewrite" id="new_rewrite"></p>
+				<?php SimpleTaxonomyRefreshed_Admin_Move::redirect_option(); ?>
 				</div>
 			</form>
 		</div>
