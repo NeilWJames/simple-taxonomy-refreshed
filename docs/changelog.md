@@ -25,6 +25,7 @@
 #### Other
 
 * FIX: Rename Taxonomy Slug: the term pages of the renamed taxonomy were not found until the permalinks were saved again, unless a new rewrite slug was entered.
+* FIX: Themes that use `wp_title()`: the page of a term that does not exist no longer gives a PHP warning, and its title is the name of the taxonomy.
 * DEV: Tested against WP 7.2.
 * DEV: The end-to-end tests wait until the plugin is active before they start.
 * DEV: The demo site (Playground and Live Preview) uses PHP 8.4, as PHP 8.2 gets no more security fixes after 31 December 2026. The plugin still supports PHP 8.2.

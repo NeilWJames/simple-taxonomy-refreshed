@@ -520,8 +520,8 @@ class SimpleTaxonomyRefreshed_Client {
 				wp_cache_set( $key, $term, 'terms' );
 			}
 
-			// Format Output.
-			$title = $tax->label . " $sep " . $term->name;
+			// Format Output. Only the taxonomy if the address is of a term that does not exist.
+			$title = $tax->label . ( $term instanceof WP_Term ? " $sep " . $term->name : '' );
 		}
 
 		return $title;

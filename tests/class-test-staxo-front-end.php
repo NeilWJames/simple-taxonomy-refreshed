@@ -681,4 +681,107 @@ class Test_STaxo_Front_End extends STaxo_Test_Case {
 
 		$this->assertSame( '[]', $output );
 	}
+
+	/**
+	 * Post Terms block registration: render callback, translated texts and the taxonomy list for the editor script.
+	 */
+	public function test_terms_block_registration() {
+		if ( ! file_exists( dirname( __DIR__ ) . '/build/blocks/staxo-terms/block.json' ) ) {
+			$this->markTestSkipped( 'build/blocks missing' );
+		}
+		global $strc;
+		$name     = 'simple-taxonomy-refreshed/staxo-terms';
+		$registry = WP_Block_Type_Registry::get_instance();
+		if ( $registry->is_registered( $name ) ) {
+			$registry->unregister( $name );
+		}
+
+		$strc->staxo_terms_block();
+
+		$block = $registry->get_registered( $name );
+		$this->assertInstanceOf( 'WP_Block_Type', $block );
+		$this->assertSame( array( $strc, 'block_terms' ), $block->render_callback );
+		$this->assertSame( 'Display Post Terms', $block->title );
+		$this->assertSame( 'Display the Post Terms for Added Taxonomies.', $block->description );
+
+		$script = wp_scripts()->get_data( 'simple-taxonomy-refreshed-staxo-terms-editor-script', 'before' );
+		$this->assertIsArray( $script );
+		$this->assertStringContainsString( 'const staxo_post = {', implode( "\n", $script ) );
+		$this->assertStringContainsString( '"test_hier":"Test Terms"', implode( "\n", $script ) );
+
+		// Other blocks' settings are left alone.
+		$settings = array( 'title' => 'Other' );
+		$this->assertSame( $settings, $strc->update_settings( $settings, array( 'name' => 'core/paragraph' ) ) );
+	}
+
+	/**
+	 * The Post Terms block offers the public taxonomies that are in REST, by label, and keeps the list in the cache.
+	 */
+	public function test_get_taxonomies() {
+		$this->set_taxonomy( 'test_flat', array( 'public' => 0 ) );
+		$this->set_taxonomy( 'test_cntl', array( 'show_in_rest' => 0 ) );
+		$this->set_taxonomy( 'test_count', array( 'labels' => array( 'name' => '' ) ) );
+		wp_cache_delete( 'staxo_terms' );
+
+		$expected = array(
+			'test_hier'  => 'Test Terms',
+			'test_count' => 'test_count',
+		);
+		$this->assertSame( $expected, SimpleTaxonomyRefreshed_Client::get_taxonomies(), 'In label order; the name where there is no label' );
+		$this->assertSame( $expected, wp_cache_get( 'staxo_terms' ) );
+
+		wp_cache_set( 'staxo_terms', array( 'cached' => 'From cache' ) );
+		$this->assertSame( array( 'cached' => 'From cache' ), SimpleTaxonomyRefreshed_Client::get_taxonomies() );
+
+		wp_cache_delete( 'staxo_terms' );
+		delete_option( OPTION_STAXO );
+		$this->assertSame( array(), SimpleTaxonomyRefreshed_Client::get_taxonomies(), 'No taxonomies' );
+	}
+
+	/**
+	 * A term page without posts is shown with the taxonomy template; other pages that are not found stay so.
+	 */
+	public function test_template_redirect() {
+		$this->go_to( home_url( '/?name=no-such-post' ) );
+		$this->assertTrue( is_404() );
+		SimpleTaxonomyRefreshed_Client::template_redirect();
+		$this->assertTrue( is_404(), 'Not a term page' );
+		$this->assertFalse( is_tax() );
+
+		// go_to() makes a new query object, so take it now.
+		$query = $GLOBALS['wp_query'];
+
+		$query->query_vars['taxonomy']  = 'test_hier';
+		$query->query_vars['term']      = 'jazz';
+		$query->query_vars['test_hier'] = 'jazz';
+		SimpleTaxonomyRefreshed_Client::template_redirect();
+		$this->assertFalse( is_404() );
+		$this->assertTrue( is_tax() );
+	}
+
+	/**
+	 * The page title names the taxonomy and term when WordPress has not found the term itself.
+	 */
+	public function test_wp_title() {
+		$this->view_post( 'P1' );
+		$this->assertSame( 'Title', SimpleTaxonomyRefreshed_Client::wp_title( 'Title', '|' ), 'Not a term page' );
+
+		$this->go_to( get_term_link( $this->term( 'test_hier', 'Jazz' ) ) );
+		$this->assertTrue( is_tax() );
+		$this->assertSame( 'Title', SimpleTaxonomyRefreshed_Client::wp_title( 'Title', '|' ), 'WordPress knows the term' );
+
+		// As template_redirect() leaves the query.
+		$this->go_to( home_url( '/?name=no-such-post' ) );
+		$query                         = $GLOBALS['wp_query'];
+		$query->is_tax                 = true;
+		$query->query_vars['taxonomy'] = 'test_hier';
+		$query->query_vars['term']     = 'jazz';
+		$this->assertNull( get_queried_object() );
+		$this->assertSame( 'Test Terms | Jazz', SimpleTaxonomyRefreshed_Client::wp_title( 'Title', '|' ) );
+		$this->assertSame( 'Test Terms | Jazz', SimpleTaxonomyRefreshed_Client::wp_title( 'Title', '|' ), 'The term from the cache' );
+
+		// A term that does not exist (gave a PHP warning before 4.1.0).
+		$query->query_vars['term'] = 'no-such-term';
+		$this->assertSame( 'Test Terms', SimpleTaxonomyRefreshed_Client::wp_title( 'Title', '|' ) );
+	}
 }

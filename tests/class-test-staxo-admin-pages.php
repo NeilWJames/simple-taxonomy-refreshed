@@ -24,8 +24,11 @@ class Test_STaxo_Admin_Pages extends STaxo_Test_Case {
 			'SimpleTaxonomyRefreshed_Admin_Conversion' => SimpleTaxonomyRefreshed_Admin_Conversion::CONVERT_SLUG,
 			'SimpleTaxonomyRefreshed_Admin_Import'     => SimpleTaxonomyRefreshed_Admin_Import::IMPORT_SLUG,
 			'SimpleTaxonomyRefreshed_Admin_Merge'      => SimpleTaxonomyRefreshed_Admin_Merge::MERGE_SLUG,
+			'SimpleTaxonomyRefreshed_Admin_Move'       => SimpleTaxonomyRefreshed_Admin_Move::MOVE_SLUG,
 			'SimpleTaxonomyRefreshed_Admin_Order'      => SimpleTaxonomyRefreshed_Admin_Order::ORDER_SLUG,
+			'SimpleTaxonomyRefreshed_Admin_Redirects'  => SimpleTaxonomyRefreshed_Admin_Redirects::REDIRECTS_SLUG,
 			'SimpleTaxonomyRefreshed_Admin_Rename'     => SimpleTaxonomyRefreshed_Admin_Rename::RENAME_SLUG,
+			'SimpleTaxonomyRefreshed_Admin_Unused'     => SimpleTaxonomyRefreshed_Admin_Unused::UNUSED_SLUG,
 		);
 	}
 
