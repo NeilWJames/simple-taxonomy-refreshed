@@ -1,6 +1,6 @@
 # Changelog
 
-## Version 4.1.0  (in development)
+## Version 4.1.0  (29/12/2026)
 
 ### Breaking changes
 

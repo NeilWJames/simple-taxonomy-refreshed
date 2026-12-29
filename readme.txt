@@ -76,7 +76,7 @@ Enter just the Name (slug) whether Hierarchical or not and the Post Types used o
 
 == Changelog ==
 
-* Version 4.1.0  (in development)
+* Version 4.1.0  (29/12/2026)
 
 	This change may affect existing sites:
 
