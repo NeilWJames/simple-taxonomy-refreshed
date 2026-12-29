@@ -20,7 +20,7 @@ jobs:
 
       # WP-CLI's make-pot reads PHP, JS and block.json strings.
       - name: Setup PHP with WP-CLI
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2.41.0
         with:
           php-version: '8.4'
           tools: wp-cli
